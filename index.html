@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Video frame</title>
+<style>
+html, body, #p { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+iframe { width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+/* Minimal muted YouTube player. Usage: index.html?v=VIDEO_ID
+   Reports state to the embedding page and accepts {cmd:'play'|'pause'}. */
+var v = (location.search.match(/[?&]v=([A-Za-z0-9_-]{11})/) || [])[1];
+var player = null;
+function tell(m) { try { parent.postMessage(m, '*'); } catch (e) {} }
+function onYouTubeIframeAPIReady() {
+  if (!v) { tell({ yt: 'error', code: 'no video' }); return; }
+  player = new YT.Player('p', {
+    width: '100%', height: '100%', videoId: v,
+    playerVars: { autoplay: 1, mute: 1, controls: 0, rel: 0, playsinline: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
+    events: {
+      onReady: function (e) { e.target.mute(); e.target.playVideo(); tell({ yt: 'ready' }); },
+      onStateChange: function (e) { tell({ yt: 'state', state: e.data }); },
+      onError: function (e) { tell({ yt: 'error', code: e.data }); }
+    }
+  });
+}
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (!player || !d.cmd) { return; }
+  try { if (d.cmd === 'pause') { player.pauseVideo(); } else if (d.cmd === 'play') { player.playVideo(); } } catch (x) {}
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
