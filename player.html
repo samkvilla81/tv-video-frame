@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Video frame</title>
+<style>
+html, body, #p { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+iframe { width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+/* Minimal YouTube player. Usage: player.html?v=VIDEO_ID[&sound=1]
+   Reports state to the embedding page and accepts {cmd:'play'|'pause'}.
+   With sound=1 it plays with sound; if the browser blocks that, it falls
+   back to muted playback and reports {yt:'muted'}. */
+var v = (location.search.match(/[?&]v=([A-Za-z0-9_-]{11})/) || [])[1];
+var sound = /[?&]sound=1/.test(location.search);
+var player = null, started = false;
+function tell(m) { try { parent.postMessage(m, '*'); } catch (e) {} }
+function onYouTubeIframeAPIReady() {
+  if (!v) { tell({ yt: 'error', code: 'no video' }); return; }
+  player = new YT.Player('p', {
+    width: '100%', height: '100%', videoId: v,
+    playerVars: { autoplay: 1, mute: sound ? 0 : 1, controls: 0, rel: 0, playsinline: 1, disablekb: 1, fs: 0, iv_load_policy: 3 },
+    events: {
+      onReady: function (e) {
+        if (sound) { e.target.unMute(); e.target.setVolume(100); } else { e.target.mute(); }
+        e.target.playVideo();
+        tell({ yt: 'ready', sound: sound });
+        if (sound) {
+          setTimeout(function () {
+            if (!started) { player.mute(); player.playVideo(); tell({ yt: 'muted' }); }
+          }, 15000);
+        }
+      },
+      onStateChange: function (e) {
+        if (e.data === 1 || e.data === 3) { started = true; }
+        tell({ yt: 'state', state: e.data });
+      },
+      onError: function (e) { tell({ yt: 'error', code: e.data }); }
+    }
+  });
+}
+window.addEventListener('message', function (e) {
+  var d = e.data || {};
+  if (!player || !d.cmd) { return; }
+  try { if (d.cmd === 'pause') { player.pauseVideo(); } else if (d.cmd === 'play') { player.playVideo(); } } catch (x) {}
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
